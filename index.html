@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>the party room (currently: no party)</title>
+<!-- there is no party API. there is only the DOM. open the console: hint() -->
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    background: #14101d;
+    color: #eee;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px;
+  }
+  h1 { font-size: 20px; letter-spacing: 2px; margin-bottom: 6px; }
+
+  /* ------------- party meter ------------- */
+  #meter-wrap { margin-bottom: 14px; text-align: center; }
+  #meter-label { font-size: 12px; letter-spacing: 2px; color: #9a8fc0; margin-bottom: 4px; }
+  #meter { display: flex; gap: 5px; justify-content: center; }
+  .meter-pip {
+    width: 34px; height: 12px; border-radius: 6px;
+    background: #2a2340; border: 1px solid #443366;
+    transition: background 0.4s, box-shadow 0.4s;
+  }
+  .meter-pip.lit { background: #ffd60a; box-shadow: 0 0 10px #ffd60a99; }
+
+  /* ------------- the room ------------- */
+  #room {
+    position: relative;
+    width: 100%;
+    max-width: 860px;
+    height: 400px;
+    background: #1b1426;
+    border: 3px solid #443366;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  #wash { position: absolute; inset: 0; opacity: 0.14; pointer-events: none; transition: background 0.4s; }
+
+  #lights {
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 14px;
+    background: #333; /* off. set my style.background to turn me on */
+    transition: background 0.4s, box-shadow 0.4s;
+  }
+
+  #ball {
+    position: absolute; top: -80px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 56px;
+    transition: top 1.2s cubic-bezier(.34,1.4,.64,1);
+  }
+  #ball.dropped { top: 16px; }
+  .music-on #ball.dropped { animation: swing 1.2s ease-in-out infinite alternate; }
+  @keyframes swing { from { transform: translateX(-50%) rotate(-10deg); } to { transform: translateX(-50%) rotate(10deg); } }
+
+  #marquee {
+    position: absolute; top: 34px; width: 100%;
+    text-align: center;
+    font-size: 26px; font-weight: bold; letter-spacing: 4px;
+    color: #6b6480;
+  }
+
+  #floor {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    height: 45%;
+    background: #241b36; /* boring. add the class "disco" to me */
+    transform: perspective(300px) rotateX(30deg) scale(1.3);
+    transform-origin: bottom;
+  }
+  #floor.disco {
+    background: repeating-conic-gradient(#2d2244 0% 25%, #4a3872 0% 50%) 0 0 / 64px 64px;
+  }
+  .music-on #floor.disco { animation: floorpulse 0.8s steps(2) infinite; }
+  @keyframes floorpulse { 50% { filter: brightness(1.7); } }
+
+  .speaker { position: absolute; bottom: 14px; font-size: 44px; z-index: 5; }
+  #speaker-left { left: 18px; }
+  #speaker-right { right: 18px; }
+  .music-on .speaker { animation: thump 0.5s ease-in-out infinite; }
+  @keyframes thump { 50% { transform: scale(1.18); } }
+
+  #guests {
+    position: absolute; bottom: 30px; left: 0; right: 0;
+    min-height: 110px;
+    text-align: center;
+    z-index: 4;
+  }
+  .guest { display: inline-block; font-size: 36px; margin: 2px 4px; position: relative; }
+  .guest.asleep { filter: grayscale(1); opacity: 0.35; }
+  .guest.asleep::after { content: "💤"; position: absolute; top: -14px; right: -12px; font-size: 16px; filter: none; }
+  .music-on .guest:not(.asleep) { animation: dance 0.6s ease-in-out infinite alternate; }
+  .guest:nth-child(odd) { animation-delay: 0.3s; }
+  @keyframes dance { from { transform: translateY(0) rotate(-8deg); } to { transform: translateY(-16px) rotate(8deg); } }
+
+  #dj-booth {
+    position: absolute; bottom: 18px; left: 50%;
+    transform: translateX(-50%);
+    background: #c0392b; color: #fff;
+    border: none; border-radius: 10px;
+    font-weight: bold; font-size: 15px;
+    padding: 12px 22px;
+    cursor: pointer;
+    box-shadow: 0 0 14px #c0392b88;
+    z-index: 6;
+  }
+  #dj-booth:hover { background: #e04a3a; }
+
+  .falling {
+    position: absolute; top: -40px; z-index: 9;
+    pointer-events: none;
+    animation: fall linear forwards;
+  }
+  @keyframes fall { to { transform: translateY(440px) rotate(540deg); } }
+
+  #howto {
+    margin-top: 14px;
+    max-width: 860px;
+    background: #1e1a2a;
+    border: 1px solid #443366;
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 14px;
+    line-height: 1.8;
+    color: #cfc8e8;
+    text-align: center;
+  }
+  #howto kbd {
+    background: #14101d; border: 1px solid #5a4488; border-bottom-width: 3px;
+    border-radius: 5px; padding: 1px 7px; font-size: 12px; font-family: monospace;
+  }
+  #howto code {
+    background: #14101d; border: 1px solid #443366; border-radius: 5px;
+    padding: 2px 8px; font-family: monospace; color: #ffd60a; font-size: 13px;
+  }
+  #status-bar { margin-top: 12px; font-size: 13px; color: #9a8fc0; max-width: 860px; text-align: center; min-height: 18px; }
+
+  /* ------------- MEGA PARTY (all 6 tasks complete) ------------- */
+  body.mega-party {
+    background: linear-gradient(270deg, #ff4d6d, #ffd60a, #2ec4b6, #7a5cff, #ff9f1c, #ff4d6d);
+    background-size: 1200% 1200%;
+    animation: bgcycle 8s ease infinite;
+  }
+  @keyframes bgcycle { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+  .mega-party #room { border-color: #fff8; }
+  .mega-party #guests { position: absolute; inset: 0; height: auto; min-height: 0; }
+  .mega-party .guest {
+    position: absolute;
+    animation: none !important;
+    transition: transform 0.9s cubic-bezier(.45,.05,.55,.95);
+    will-change: transform;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    body.mega-party { animation: none; background: #3d2f5c; }
+    .mega-party .guest { transition: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .music-on #ball.dropped, .music-on #floor.disco, .music-on .speaker, .music-on .guest:not(.asleep) { animation: none; }
+    .falling { animation-duration: 0.01s !important; }
+  }
+</style>
+</head>
+<body>
+
+<h1>🚫 THE PARTY ROOM 🚫</h1>
+
+<div id="meter-wrap">
+  <div id="meter-label">PARTY METER — 0/6</div>
+  <div id="meter">
+    <div class="meter-pip"></div><div class="meter-pip"></div><div class="meter-pip"></div>
+    <div class="meter-pip"></div><div class="meter-pip"></div><div class="meter-pip"></div>
+  </div>
+</div>
+
+<div id="room">
+  <div id="wash"></div>
+  <div id="lights"></div>
+  <div id="ball">🪩</div>
+  <div id="marquee">NO PARTY ALLOWED</div>
+  <div id="floor"></div>
+  <div class="speaker" id="speaker-left">🔇</div>
+  <div class="speaker" id="speaker-right">🔇</div>
+  <div id="guests">
+    <span class="guest asleep">🐸</span>
+    <span class="guest asleep">🦄</span>
+    <span class="guest asleep">🦖</span>
+  </div>
+  <button id="dj-booth" title="clicking me does nothing. yet.">🎛 DJ BOOTH</button>
+</div>
+
+<div id="howto">
+  <b>HOW TO PLAY</b> — ① open the console: right-click the page → <b>Inspect</b> → <b>Console</b> tab
+  (or press <kbd>Cmd</kbd>+<kbd>Option</kbd>+<kbd>J</kbd> on Mac / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd> on Windows)
+  &nbsp;&nbsp;② type <code>hint()</code> and press <kbd>Enter</kbd>
+</div>
+<p id="status-bar"></p>
+
+<script>
+/* =====================================================================
+   PARTY ROOM v2 — CS160 studio
+   There is NO party API. Students revive the room with raw DOM code:
+     1. querySelector + .textContent   → fix the marquee
+     2. .style                         → turn on the lights
+     3. classList.add                  → disco floor
+     4. querySelectorAll + forEach     → wake the guests
+     5. addEventListener               → wire the DJ booth (toggle music-on)
+     6. createElement + loop           → pack the room (15+ guests)
+   The party meter polls the DOM and lights a pip per completed task,
+   in any order. Rewards are automatic. hint() is the only helper.
+   ===================================================================== */
+
+const roomEl = document.getElementById("room");
+const statusBar = document.getElementById("status-bar");
+const pips = document.querySelectorAll(".meter-pip");
+const meterLabel = document.getElementById("meter-label");
+
+function setStatus(msg) { statusBar.textContent = msg; }
+
+// tiny internal confetti — unlocked for students at max party
+function _confetti(count = 50) {
+  const colors = ["#ff4d6d", "#ffd60a", "#2ec4b6", "#7a5cff", "#ff9f1c"];
+  for (let i = 0; i < count; i++) {
+    const c = document.createElement("div");
+    c.className = "falling";
+    c.style.left = Math.random() * 100 + "%";
+    c.style.width = "9px"; c.style.height = "13px";
+    c.style.background = colors[i % colors.length];
+    c.style.animationDuration = 1.5 + Math.random() * 2 + "s";
+    c.style.animationDelay = Math.random() * 0.6 + "s";
+    roomEl.appendChild(c);
+    setTimeout(() => c.remove(), 4500);
+  }
+}
+
+// ---------------- task detection ----------------
+// booth wiring detection: we listen too. if the room's music state
+// flips shortly after a booth click, the student's listener works.
+let boothWired = false;
+document.getElementById("dj-booth").addEventListener("click", () => {
+  const before = roomEl.classList.contains("music-on");
+  setTimeout(() => {
+    if (roomEl.classList.contains("music-on") !== before) boothWired = true;
+  }, 250);
+});
+
+const tasks = [
+  {
+    name: "marquee",
+    done: () => document.getElementById("marquee").textContent !== "NO PARTY ALLOWED",
+    reward: () => {
+      document.getElementById("ball").classList.add("dropped");
+      setStatus("📣 new marquee?? the disco ball descends in approval.");
+    },
+  },
+  {
+    name: "lights",
+    done: () => document.getElementById("lights").style.background !== "",
+    reward: () => setStatus("💡 LIGHTS. the room has a color now. try other colors!"),
+  },
+  {
+    name: "floor",
+    done: () => document.getElementById("floor").classList.contains("disco"),
+    reward: () => setStatus("🕺 disco floor activated. john travolta is proud."),
+  },
+  {
+    name: "guests",
+    done: () => {
+      const guests = document.querySelectorAll(".guest");
+      return guests.length > 0 && document.querySelectorAll(".guest.asleep").length === 0;
+    },
+    reward: () => setStatus("😳 the guests are awake. they are waiting for music."),
+  },
+  {
+    name: "booth",
+    done: () => boothWired,
+    reward: () => setStatus("🎛 THE DJ BOOTH LIVES. you built a real UI control. click it!"),
+  },
+  {
+    name: "crowd",
+    done: () => document.querySelectorAll(".guest").length >= 15,
+    reward: () => setStatus("🧑‍🚒 15+ guests! the fire marshal has questions. the party has answers."),
+  },
+];
+
+const completed = new Set();
+let maxPartyFired = false;
+
+setInterval(() => {
+  tasks.forEach((t, i) => {
+    if (!completed.has(t.name) && t.done()) {
+      completed.add(t.name);
+      pips[i].classList.add("lit");
+      meterLabel.textContent = `PARTY METER — ${completed.size}/6`;
+      _confetti(18);
+      t.reward();
+      console.log(`%c⭐ PARTY METER: ${completed.size}/6 — "${t.name}" complete!`, "color:#ffd60a; font-weight:bold;");
+    }
+  });
+
+  // lights sync: whatever color they set on #lights, wash + glow follow
+  const lightBg = document.getElementById("lights").style.background;
+  if (lightBg) {
+    document.getElementById("wash").style.background = lightBg;
+    document.getElementById("lights").style.boxShadow = `0 0 60px 30px ${lightBg}`;
+  }
+
+  // speakers reflect music state
+  const on = roomEl.classList.contains("music-on");
+  document.querySelectorAll(".speaker").forEach(s => s.textContent = on ? "🔊" : "🔇");
+
+  if (completed.size === 6 && !maxPartyFired) {
+    maxPartyFired = true;
+    _confetti(150);
+    document.getElementById("marquee").style.textShadow = "0 0 16px currentColor";
+    window.confetti = _confetti; // unlocked!
+    startMegaParty();
+    activeHints = bonusHints;
+    hintIndex = 0;
+    setStatus("🏆 MAXIMUM PARTY ACHIEVED 🏆 confetti(n) unlocked + NEW hints. type hint() for bonus challenges!");
+    console.log("%c🏆 MAXIMUM PARTY ACHIEVED 🏆%c\n\nconfetti(n) is now yours — try confetti(200).\nAnd hint() has a whole new set of bonus challenges. type it!",
+      "font-size:16px; color:#ffd60a; font-weight:bold;", "font-size:13px; color:#bbb;");
+  }
+}, 400);
+
+// ---------------- mega party: guests go feral ----------------
+let megaMover = null;
+function startMegaParty() {
+  document.body.classList.add("mega-party");
+  roomEl.classList.add("mega-party");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const scatter = () => {
+    document.querySelectorAll(".guest").forEach(g => {
+      const x = Math.random() * (roomEl.clientWidth - 60);
+      const y = Math.random() * (roomEl.clientHeight - 80);
+      const r = Math.random() * 60 - 30;
+      const s = 0.8 + Math.random() * 0.7;
+      g.style.left = "0px";
+      g.style.top = "0px";
+      g.style.transform = `translate(${x}px, ${y}px) rotate(${r}deg) scale(${s})`;
+    });
+  };
+  scatter();
+  megaMover = setInterval(scatter, 950);
+}
+
+// ---------------- hints ----------------
+const hints = [
+  `TASK 1 — the marquee is a downer. it's an element with id "marquee".\nselect it, change its text:\n  document.querySelector("#marquee").textContent = "CS160 PARTY"\n(watch the party meter when you do.)`,
+  `TASK 2 — the lights are off. the light strip has id "lights".\nset a style property on it:\n  document.querySelector("#lights").style.background = "hotpink"\nany CSS color works. yes, "rebeccapurple" is a real color.`,
+  `TASK 3 — the floor is boring. the floor element already has disco styles\nwritten in CSS — they only apply if it has the class "disco".\nyou know querySelector. the method you want is classList.add(...)`,
+  `TASK 4 — three guests are asleep. each has the classes "guest asleep".\nremoving "asleep" wakes one up. there are several — select them ALL:\n  document.querySelectorAll(".guest").forEach(g => { ... })\n(what goes in the ... ? something with classList.)`,
+  `TASK 5 — the DJ booth (id "dj-booth") does NOTHING when clicked.\nmusic in this room = the class "music-on" on the room (id "room").\nwire the booth yourself:\n  document.querySelector("#dj-booth").addEventListener("click", () => {\n    document.querySelector("#room").classList.toggle("music-on");\n  });\nthen CLICK THE BUTTON. Note that addEventListener returns "undefined"!, so it may already be working, just click the button and check:)`,
+  `TASK 6 — a party of 3 is a CS160 TA meeting. get to 15+ guests. new guests are\nmade, not found:\n  const g = document.createElement("span");\n  g.className = "guest";\n  g.textContent = "🐸";\n  document.querySelector("#guests").appendChild(g);\nthat's ONE guest. you need many. sounds like a job for a for-loop. You can also add differnt guests... 🐻🐯🦋`,
+  `EXTRA CREDIT — everything on this page is an element. the disco ball,\nthe speakers, the meter pips, this very hint system. inspect things.\nchange them. break them. refresh resets everything. go feral.`,
+];
+const bonusHints = [
+  `BONUS 1 — confetti(n) is yours now. confetti(500) exists. so does confetti(2000).\n(your laptop fan is part of the party too.)`,
+  `BONUS 2 — MASS MAKEOVER: change every guest at once.\n  document.querySelectorAll(".guest").forEach(g => g.textContent = "🦆")\nall duck party. try mixing: g.textContent = Math.random() > 0.5 ? "🐸" : "🦆"`,
+  `BONUS 3 — AUTO LIGHT SHOW: setInterval runs code repeatedly.\n  setInterval(() => {\n    document.querySelector("#lights").style.background =\n      "hsl(" + Math.random() * 360 + ", 90%, 60%)";\n  }, 300)\ncongratulations, you are now the lighting designer.`,
+  `BONUS 4 — BOUNCER MODE: give EVERY guest their own click event.\n  document.querySelectorAll(".guest").forEach(g => {\n    g.addEventListener("click", () => g.remove());\n  });\nnow click a guest. they're out. (new guests aren't wired — why?)`,
+  `BONUS 5 — the DJ booth can do MORE. add a SECOND listener to it:\n  document.querySelector("#dj-booth").addEventListener("click", () => confetti(80));\nlisteners STACK — the booth now toggles music AND fires confetti.\n(this stacking is also the classic bug when you wire something twice!)`,
+  `BONUS 6 — escape the room. the browser tab itself is scriptable:\n  document.title = "🎉🎉🎉"\nand the page heading is just an element:\n  document.querySelector("h1").textContent = "I DID THIS WITH CODE"`,
+  `BONUS 7 — you've used every core DOM skill: select, read, write,\nstyle, classList, events, create, loops. that's the whole toolkit.\nyour next assignment is these exact moves, on your own site. go forth.`,
+];
+let activeHints = hints;
+let hintIndex = 0;
+function hint() {
+  const h = activeHints[hintIndex % activeHints.length];
+  hintIndex++;
+  console.log(`%c💡 ${h}\n%c(hint() again for the next task — or ignore me and explore)`,
+    "color:#eee; background:#221733; padding:6px; line-height:1.5;",
+    "color:#888; font-size:11px;");
+  return "🤫";
+}
+window.hint = hint;
+
+// ---------------- console welcome ----------------
+console.log(
+  "%c🚫 THIS ROOM HAS NO PARTY %c\n\nNo party functions. No shortcuts. Just you, the DOM, and a dead room.\nBring it back to life — the party meter is watching.\n\nYour tools:\n  document.querySelector(\"...\")      .textContent      .style\n  document.querySelectorAll(\"...\")   .classList        addEventListener\n\nStuck? type:  hint()",
+  "font-size:18px; font-weight:bold; color:#ff4d6d; background:#221733; padding:8px 12px;",
+  "font-size:13px; color:#bbb; line-height:1.6;"
+);
+</script>
+</body>
+</html>
